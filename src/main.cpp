@@ -9,7 +9,7 @@ int main() {
 
     InitWindow(screenWidth, screenHeight, "gta_lite");
 
-    const Vector3 camOffset{0.0f, 10.0f, 10.0f};
+    const Vector3 camOffset{0.0f, 10.0f, 20.0f};
     Camera3D camera{
         camOffset,                 // position
         Vector3{0.0f, 0.0f, 0.0f}, // target
