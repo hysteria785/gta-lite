@@ -1,7 +1,15 @@
 #include <algorithm>
+#include <cmath>
 #include <raylib.h>
 #include <raymath.h>
 #include <vector>
+struct Car {
+    Vector3 pos;
+    Vector3 halfExtents;
+    float speed;
+    float heading;
+    Color color;
+};
 
 struct Obstacle {
     Vector3 pos;
@@ -49,6 +57,30 @@ int main() {
     Vector3 halfExtents{0.5f, 0.5f, 0.5f};
     const float speed = 5.0f;
 
+    Vector3 *focus = &pos;
+
+    Car car{
+        Vector3{5.0f, 0.5f, 0.0f}, // pos
+        Vector3{1.0f, 0.5f, 0.5f}, // halfExtents (длина 2.0, высота 1.0, ширина 1.0)
+        0.0f,                      // Speed
+        PI * 0.5f,                 // heading (радианы)
+        DARKPURPLE                 // color
+    };
+
+    const float turnRate = 2.2f;
+    const float accel = 12.0f;
+    const float brake = 25.0f;
+    const float maxSpeedForward = 16.0f;
+    const float maxSpeedReverse = 6.0f;
+    const float friction = 5.0f;
+    const float steerFullSpeed = 4.0f;
+
+    Mesh mesh = GenMeshCube(
+        car.halfExtents.x * 2.0f,
+        car.halfExtents.y * 2.0f,
+        car.halfExtents.z * 2.0f);
+    Model model = LoadModelFromMesh(mesh);
+
     std::vector<Obstacle> obstacles = {
         {{5.0f, 0.5f, 5.0f}, {0.5f, 0.5f, 0.5f}, GREEN},
         {{3.0f, 1.0f, 9.0f}, {1.5f, 1.0f, 0.5f}, ORANGE},
@@ -86,7 +118,8 @@ int main() {
                         pos.x = obstacles[hitX].pos.x + obstacles[hitX].halfExtents.x + halfExtents.x + 0.001f;
                     }
                     hitX = collidesWithAny(makeBox(pos, halfExtents), obstacles);
-                    if (hitX == -1) break;
+                    if (hitX == -1)
+                        break;
                 }
             }
 
@@ -101,19 +134,75 @@ int main() {
                         pos.z = obstacles[hitZ].pos.z + obstacles[hitZ].halfExtents.z + halfExtents.z + 0.001f;
                     }
                     hitZ = collidesWithAny(makeBox(pos, halfExtents), obstacles);
-                    if (hitZ == -1) break;
+                    if (hitZ == -1)
+                        break;
                 }
             }
         }
 
-        camera.target = pos;
-        camera.position = Vector3Add(pos, camOffset);
+
+        if (IsKeyPressed(KEY_E)) {
+            if (focus == &pos) {
+               focus = &car.pos;
+            } else {
+                focus = &pos;
+            }
+        }
+
+        float steer = 0;
+        float speedFactor = Clamp(car.speed / steerFullSpeed, -1.0f, 1.0f);
+
+        if (IsKeyDown(KEY_RIGHT)) {
+            steer -= 1;
+        }
+        if (IsKeyDown(KEY_LEFT)) {
+            steer += 1;
+        }
+        car.heading += steer * speedFactor * turnRate * dt;
+        Vector3 forward{cosf(car.heading), 0.0f, -sinf(car.heading)};
+        float throttle = 0;
+
+        if (IsKeyDown(KEY_UP)) {
+            if (car.speed * throttle < 0) {
+                car.speed += brake * dt;
+            }
+            throttle += 1;
+            car.speed += accel * dt;
+        }
+        if (IsKeyDown(KEY_DOWN)) {
+            if (car.speed * throttle < 0) {
+                car.speed -= brake * dt;
+            }
+            throttle -= 1;
+            car.speed -= accel * dt;
+        }
+        if (throttle == 0) {
+            float drop = friction * dt;
+            if (car.speed > drop) {
+                car.speed -= drop;
+            } else if (car.speed < -drop) {
+                car.speed += drop;
+            } else {
+                car.speed = 0;
+            }
+        }
+        car.speed = Clamp(car.speed, -maxSpeedReverse, maxSpeedForward);
+        car.pos = Vector3Add(car.pos, Vector3Scale(forward, car.speed * dt));
+
+        camera.target = *focus;
+        camera.position = Vector3Add(*focus, camOffset);
 
         BeginTextureMode(target);
         ClearBackground(DARKGRAY);
         BeginMode3D(camera);
 
         DrawGrid(100, 1.0f);
+
+        model.transform = MatrixMultiply(
+            MatrixRotateY(car.heading),
+            MatrixTranslate(car.pos.x, car.pos.y, car.pos.z));
+        DrawModel(model, Vector3{0.0f, 0.0f, 0.0f}, 1.0f, car.color);
+
         DrawCube(pos, halfExtents.x * 2.0f, halfExtents.y * 2.0f, halfExtents.z * 2.0f, RED);
 
         for (const Obstacle &o : obstacles) {
@@ -136,6 +225,7 @@ int main() {
     }
 
     UnloadRenderTexture(target);
+    UnloadModel(model);
     CloseWindow();
     return 0;
 }
