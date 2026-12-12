@@ -11,6 +11,11 @@ struct Car {
     Color color;
 };
 
+enum PlayerState {
+    OnFoot,
+    Driving
+};
+
 struct Obstacle {
     Vector3 pos;
     Vector3 halfExtents;
@@ -53,11 +58,14 @@ int main() {
         CAMERA_PERSPECTIVE         // projection
     };
 
+
+
     Vector3 pos{0.0f, 0.5f, 0.0f};
     Vector3 halfExtents{0.5f, 0.5f, 0.5f};
     const float speed = 5.0f;
 
-    Vector3 *focus = &pos;
+    PlayerState playerState = PlayerState::OnFoot;
+    Vector3 focus = pos;
 
     Car car{
         Vector3{5.0f, 0.5f, 0.0f}, // pos
@@ -74,6 +82,7 @@ int main() {
     const float maxSpeedReverse = 6.0f;
     const float friction = 5.0f;
     const float steerFullSpeed = 4.0f;
+    const float exitDist = 1.3f;
 
     Mesh mesh = GenMeshCube(
         car.halfExtents.x * 2.0f,
@@ -94,14 +103,16 @@ int main() {
         Vector3 dir{0.0f, 0.0f, 0.0f};
         float dt = std::min(GetFrameTime(), 0.05f);
 
-        if (IsKeyDown(KEY_D))
-            dir.x += 1.0f;
-        if (IsKeyDown(KEY_A))
-            dir.x -= 1.0f;
-        if (IsKeyDown(KEY_W))
-            dir.z -= 1.0f;
-        if (IsKeyDown(KEY_S))
-            dir.z += 1.0f;
+        if (playerState == PlayerState::OnFoot) {
+            if (IsKeyDown(KEY_D))
+                dir.x += 1.0f;
+            if (IsKeyDown(KEY_A))
+                dir.x -= 1.0f;
+            if (IsKeyDown(KEY_W))
+                dir.z -= 1.0f;
+            if (IsKeyDown(KEY_S))
+                dir.z += 1.0f;
+        }
 
         if (Vector3Length(dir) > 1e-5f) {
             dir = Vector3Normalize(dir);
@@ -140,42 +151,48 @@ int main() {
             }
         }
 
-
         if (IsKeyPressed(KEY_E)) {
-            if (focus == &pos) {
-               focus = &car.pos;
-            } else {
-                focus = &pos;
+            if (playerState == PlayerState::OnFoot && Vector3Distance(pos, car.pos) <= 3) {
+                playerState = PlayerState::Driving;
+            } else if (playerState == PlayerState::Driving) {
+                playerState = PlayerState::OnFoot;
+                pos = Vector3Add(car.pos, Vector3Scale({sinf(car.heading), 0, cosf(car.heading)}, exitDist));
+                pos.y = halfExtents.y;
             }
         }
 
         float steer = 0;
         float speedFactor = Clamp(car.speed / steerFullSpeed, -1.0f, 1.0f);
+        float throttle = 0;
 
-        if (IsKeyDown(KEY_RIGHT)) {
-            steer -= 1;
-        }
-        if (IsKeyDown(KEY_LEFT)) {
-            steer += 1;
+        if (playerState == PlayerState::Driving) {
+            if (IsKeyDown(KEY_RIGHT)) {
+                steer -= 1;
+            }
+            if (IsKeyDown(KEY_LEFT)) {
+                steer += 1;
+            }
+            if (IsKeyDown(KEY_UP)) {
+                throttle += 1;
+                if (car.speed * throttle < 0) {
+                    car.speed += brake * dt;
+                } else {
+                car.speed += accel * dt;
+                }
+            }
+            if (IsKeyDown(KEY_DOWN)) {
+                throttle -= 1;
+                if (car.speed * throttle < 0) {
+                    car.speed -= brake * dt;
+                } else {
+                car.speed -= accel * dt;
+                }
+            }
         }
         car.heading += steer * speedFactor * turnRate * dt;
         Vector3 forward{cosf(car.heading), 0.0f, -sinf(car.heading)};
-        float throttle = 0;
 
-        if (IsKeyDown(KEY_UP)) {
-            if (car.speed * throttle < 0) {
-                car.speed += brake * dt;
-            }
-            throttle += 1;
-            car.speed += accel * dt;
-        }
-        if (IsKeyDown(KEY_DOWN)) {
-            if (car.speed * throttle < 0) {
-                car.speed -= brake * dt;
-            }
-            throttle -= 1;
-            car.speed -= accel * dt;
-        }
+
         if (throttle == 0) {
             float drop = friction * dt;
             if (car.speed > drop) {
@@ -188,9 +205,17 @@ int main() {
         }
         car.speed = Clamp(car.speed, -maxSpeedReverse, maxSpeedForward);
         car.pos = Vector3Add(car.pos, Vector3Scale(forward, car.speed * dt));
+        if (playerState == PlayerState::Driving) {
+            pos = car.pos;
+        }
 
-        camera.target = *focus;
-        camera.position = Vector3Add(*focus, camOffset);
+        if (playerState == PlayerState::OnFoot) {
+            focus = pos;
+        } else {
+            focus = car.pos;
+        }
+            camera.target = focus;
+            camera.position = Vector3Add(focus, camOffset);
 
         BeginTextureMode(target);
         ClearBackground(DARKGRAY);
@@ -203,7 +228,9 @@ int main() {
             MatrixTranslate(car.pos.x, car.pos.y, car.pos.z));
         DrawModel(model, Vector3{0.0f, 0.0f, 0.0f}, 1.0f, car.color);
 
-        DrawCube(pos, halfExtents.x * 2.0f, halfExtents.y * 2.0f, halfExtents.z * 2.0f, RED);
+        if (playerState == PlayerState::OnFoot) {
+            DrawCube(pos, halfExtents.x * 2.0f, halfExtents.y * 2.0f, halfExtents.z * 2.0f, RED);
+        }
 
         for (const Obstacle &o : obstacles) {
             DrawCube(o.pos, o.halfExtents.x * 2.0f, o.halfExtents.y * 2.0f, o.halfExtents.z * 2.0f, o.color);
