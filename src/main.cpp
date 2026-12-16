@@ -40,6 +40,66 @@ int collidesWithAny(const BoundingBox &playerBox, const std::vector<Obstacle> &o
     return -1;
 }
 
+enum class Axis {
+    X,
+    Y,
+    Z
+};
+
+void setAxisValue(Vector3 &v, Axis axis, float f) {
+    switch (axis) {
+    case Axis::X:
+        v.x = f;
+        break;
+    case Axis::Y:
+        v.y = f;
+        break;
+    case Axis::Z:
+        v.z = f;
+        break;
+    default:
+        break;
+    }
+}
+
+float getAxisValue(const Vector3 &v, Axis axis) {
+    switch (axis) {
+    case Axis::X:
+        return v.x;
+    case Axis::Y:
+        return v.y;
+    case Axis::Z:
+        return v.z;
+    default:
+        return 0.0f;
+    }
+}
+
+const int maxPushIterations = 10;
+
+void moveAndCollideAxis(Vector3 &pos, const Vector3 &step, const Vector3 &halfExtents, const std::vector<Obstacle> &obstacles, Axis axis) {
+    const float stepAxis = getAxisValue(step, axis);
+    float posAxis = getAxisValue(pos, axis);
+    posAxis += stepAxis;
+    for (int i = 0; i < maxPushIterations; i++) {
+        setAxisValue(pos, axis, posAxis);
+        int hit = collidesWithAny(makeBox(pos, halfExtents), obstacles);
+        if (hit != -1) {
+            float halfExtentsAxis = getAxisValue(halfExtents, axis);
+            float obstaclesHitAxis = getAxisValue(obstacles[hit].pos, axis);
+            float obstaclesHitHalfExtentsAxis = getAxisValue(obstacles[hit].halfExtents, axis);
+            if (stepAxis > 0) {
+                posAxis = obstaclesHitAxis - obstaclesHitHalfExtentsAxis - halfExtentsAxis - 0.001f;
+            } else if (stepAxis < 0) {
+                posAxis = obstaclesHitAxis + obstaclesHitHalfExtentsAxis + halfExtentsAxis + 0.001f;
+            }
+        } else {
+            break;
+        }
+    }
+    setAxisValue(pos, axis, posAxis);
+}
+
 int main() {
     const int FPS = 60;
     const int screenWidth = 800;
@@ -57,8 +117,6 @@ int main() {
         45.0f,                     // fovy
         CAMERA_PERSPECTIVE         // projection
     };
-
-
 
     Vector3 pos{0.0f, 0.5f, 0.0f};
     Vector3 halfExtents{0.5f, 0.5f, 0.5f};
@@ -117,38 +175,8 @@ int main() {
         if (Vector3Length(dir) > 1e-5f) {
             dir = Vector3Normalize(dir);
             Vector3 step = Vector3Scale(dir, speed * dt);
-
-            // Ось X
-            pos.x += step.x;
-            int hitX = collidesWithAny(makeBox(pos, halfExtents), obstacles);
-            if (hitX != -1) {
-                for (size_t i = 0; i < 10; i++) {
-                    if (step.x > 0) {
-                        pos.x = obstacles[hitX].pos.x - obstacles[hitX].halfExtents.x - halfExtents.x - 0.001f;
-                    } else if (step.x < 0) {
-                        pos.x = obstacles[hitX].pos.x + obstacles[hitX].halfExtents.x + halfExtents.x + 0.001f;
-                    }
-                    hitX = collidesWithAny(makeBox(pos, halfExtents), obstacles);
-                    if (hitX == -1)
-                        break;
-                }
-            }
-
-            // Ось Z
-            pos.z += step.z;
-            int hitZ = collidesWithAny(makeBox(pos, halfExtents), obstacles);
-            if (hitZ != -1) {
-                for (size_t i = 0; i < 10; i++) {
-                    if (step.z > 0) {
-                        pos.z = obstacles[hitZ].pos.z - obstacles[hitZ].halfExtents.z - halfExtents.z - 0.001f;
-                    } else if (step.z < 0) {
-                        pos.z = obstacles[hitZ].pos.z + obstacles[hitZ].halfExtents.z + halfExtents.z + 0.001f;
-                    }
-                    hitZ = collidesWithAny(makeBox(pos, halfExtents), obstacles);
-                    if (hitZ == -1)
-                        break;
-                }
-            }
+            moveAndCollideAxis(pos, step, halfExtents, obstacles, Axis::X);
+            moveAndCollideAxis(pos, step, halfExtents, obstacles, Axis::Z);
         }
 
         if (IsKeyPressed(KEY_E)) {
@@ -177,7 +205,7 @@ int main() {
                 if (car.speed * throttle < 0) {
                     car.speed += brake * dt;
                 } else {
-                car.speed += accel * dt;
+                    car.speed += accel * dt;
                 }
             }
             if (IsKeyDown(KEY_DOWN)) {
@@ -185,13 +213,12 @@ int main() {
                 if (car.speed * throttle < 0) {
                     car.speed -= brake * dt;
                 } else {
-                car.speed -= accel * dt;
+                    car.speed -= accel * dt;
                 }
             }
         }
         car.heading += steer * speedFactor * turnRate * dt;
         Vector3 forward{cosf(car.heading), 0.0f, -sinf(car.heading)};
-
 
         if (throttle == 0) {
             float drop = friction * dt;
@@ -214,8 +241,8 @@ int main() {
         } else {
             focus = car.pos;
         }
-            camera.target = focus;
-            camera.position = Vector3Add(focus, camOffset);
+        camera.target = focus;
+        camera.position = Vector3Add(focus, camOffset);
 
         BeginTextureMode(target);
         ClearBackground(DARKGRAY);
