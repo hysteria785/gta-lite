@@ -216,19 +216,9 @@ int main() {
             }
             if (IsKeyDown(KEY_W)) {
                 throttle += 1;
-                if (car.speed * throttle < 0) {
-                    car.speed += brake * dt;
-                } else {
-                    car.speed += accel * dt;
-                }
             }
             if (IsKeyDown(KEY_S)) {
                 throttle -= 1;
-                if (car.speed * throttle < 0) {
-                    car.speed -= brake * dt;
-                } else {
-                    car.speed -= accel * dt;
-                }
             }
         }
         car.heading += steer * speedFactor * turnRate * dt;
@@ -243,7 +233,12 @@ int main() {
             } else {
                 car.speed = 0;
             }
+        } else if (car.speed * throttle < 0) {
+            car.speed += brake * throttle * dt;
+        } else {
+            car.speed += accel * throttle * dt;
         }
+
         car.speed = Clamp(car.speed, -maxSpeedReverse, maxSpeedForward);
         car.pos = Vector3Add(car.pos, Vector3Scale(forward, car.speed * dt));
         if (playerState == PlayerState::Driving) {
