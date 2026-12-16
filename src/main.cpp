@@ -141,6 +141,7 @@ int main() {
     const float friction = 5.0f;
     const float steerFullSpeed = 4.0f;
     const float exitDist = 1.3f;
+    const int enterDist = 3;
 
     Mesh mesh = GenMeshCube(
         car.halfExtents.x * 2.0f,
@@ -178,14 +179,27 @@ int main() {
             moveAndCollideAxis(pos, step, halfExtents, obstacles, Axis::X);
             moveAndCollideAxis(pos, step, halfExtents, obstacles, Axis::Z);
         }
-
         if (IsKeyPressed(KEY_E)) {
-            if (playerState == PlayerState::OnFoot && Vector3Distance(pos, car.pos) <= 3) {
+            if (playerState == PlayerState::OnFoot && Vector3Distance(pos, car.pos) <= enterDist) {
                 playerState = PlayerState::Driving;
             } else if (playerState == PlayerState::Driving) {
-                playerState = PlayerState::OnFoot;
-                pos = Vector3Add(car.pos, Vector3Scale({sinf(car.heading), 0, cosf(car.heading)}, exitDist));
-                pos.y = halfExtents.y;
+                Vector3 exitPos[] = {Vector3Scale({-sinf(car.heading), 0, -cosf(car.heading)}, exitDist),
+                                     Vector3Scale({sinf(car.heading), 0, cosf(car.heading)}, exitDist),
+                                     Vector3Scale({cosf(car.heading), 0, -sinf(car.heading)}, exitDist * 2),
+                                     Vector3Scale({-cosf(car.heading), 0, sinf(car.heading)}, exitDist * 2)};
+                bool found = false;
+                for (const Vector3 &offset : exitPos) {
+                    Vector3 temp = Vector3Add(car.pos, offset);
+                    temp.y = halfExtents.y;
+                    if (collidesWithAny(makeBox(temp, halfExtents), obstacles) == -1) {
+                        pos = temp;
+                        found = true;
+                        break;
+                    }
+                }
+                if (found) {
+                    playerState = PlayerState::OnFoot;
+                }
             }
         }
 
@@ -194,13 +208,13 @@ int main() {
         float throttle = 0;
 
         if (playerState == PlayerState::Driving) {
-            if (IsKeyDown(KEY_RIGHT)) {
+            if (IsKeyDown(KEY_D)) {
                 steer -= 1;
             }
-            if (IsKeyDown(KEY_LEFT)) {
+            if (IsKeyDown(KEY_A)) {
                 steer += 1;
             }
-            if (IsKeyDown(KEY_UP)) {
+            if (IsKeyDown(KEY_W)) {
                 throttle += 1;
                 if (car.speed * throttle < 0) {
                     car.speed += brake * dt;
@@ -208,7 +222,7 @@ int main() {
                     car.speed += accel * dt;
                 }
             }
-            if (IsKeyDown(KEY_DOWN)) {
+            if (IsKeyDown(KEY_S)) {
                 throttle -= 1;
                 if (car.speed * throttle < 0) {
                     car.speed -= brake * dt;
