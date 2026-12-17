@@ -4,7 +4,6 @@
 #include <raylib.h>
 #include <raymath.h>
 #include <vector>
-#include <stdio.h>
 
 struct Box2D {
     Vector2 center; // x = x, z = y because 2d
@@ -54,6 +53,23 @@ bool boxesOverlap(const Box2D &a, const Box2D &b, Vector2 &push) {
     return true;
 }
 
+void drawBox2D(const Box2D &b, Color color) {
+    Vector2 axisLength, axisWidth;
+    getAxes(b, axisLength, axisWidth);
+    const float signs[4][2] = {{1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
+    Vector3 corners[4];
+    for (int i = 0; i < 4; i++) {
+        Vector2 c = Vector2Add(
+            b.center,
+            Vector2Add(Vector2Scale(axisLength, signs[i][0] * b.halfLength),
+                       Vector2Scale(axisWidth, signs[i][1] * b.halfWidth)));
+        corners[i] = {c.x, 0.1f, c.y}; // y у Vector2 это мировая Z
+    }
+    for (int i = 0; i < 4; i++) {
+        DrawLine3D(corners[i], corners[(i + 1) % 4], color);
+    }
+}
+
 struct Car {
     Vector3 pos;
     Vector3 halfExtents;
@@ -77,11 +93,11 @@ struct Obstacle {
         : pos(pos), halfExtents(halfExtents), heading(heading), color(color) {}
 };
 
-Box2D toBox2D(Car &car) {
+Box2D toBox2D(const Car &car) {
     return {{car.pos.x, car.pos.z}, car.halfExtents.x, car.halfExtents.z, car.heading};
 }
 
-Box2D toBox2D(Obstacle &obstacle) {
+Box2D toBox2D(const Obstacle &obstacle) {
     return {{obstacle.pos.x, obstacle.pos.z}, obstacle.halfExtents.x, obstacle.halfExtents.z, obstacle.heading};
 }
 
@@ -202,6 +218,7 @@ int main() {
     const float steerFullSpeed = 4.0f;
     const float exitDist = 1.3f;
     const int enterDist = 3;
+    const float crashDamping = 0.1f;
 
     Mesh mesh = GenMeshCube(
         car.halfExtents.x * 2.0f,
@@ -217,8 +234,14 @@ int main() {
     RenderTexture2D target = LoadRenderTexture(renderWidth, renderHeight);
     SetTextureFilter(target.texture, TEXTURE_FILTER_POINT);
 
+    bool debugDraw = false;
+
     SetTargetFPS(FPS);
     while (!WindowShouldClose()) {
+
+        if (IsKeyPressed(KEY_F1))
+            debugDraw = !debugDraw;
+
         Vector3 dir{0.0f, 0.0f, 0.0f};
         float dt = std::min(GetFrameTime(), 0.05f);
 
@@ -301,6 +324,20 @@ int main() {
 
         car.speed = Clamp(car.speed, -maxSpeedReverse, maxSpeedForward);
         car.pos = Vector3Add(car.pos, Vector3Scale(forward, car.speed * dt));
+
+        bool hit = false;
+        for (const Obstacle &o : obstacles) {
+            Vector2 push;
+
+            if (boxesOverlap(toBox2D(car), toBox2D(o), push)) {
+                car.pos.x += push.x;
+                car.pos.z += push.y;
+                hit = true;
+            }
+        }
+        if (hit) {
+            car.speed *= crashDamping;
+        }
         if (playerState == PlayerState::Driving) {
             pos = car.pos;
         }
@@ -330,6 +367,13 @@ int main() {
 
         for (const Obstacle &o : obstacles) {
             DrawCube(o.pos, o.halfExtents.x * 2.0f, o.halfExtents.y * 2.0f, o.halfExtents.z * 2.0f, o.color);
+        }
+
+        if (debugDraw) {
+            drawBox2D(toBox2D(car), YELLOW);
+            for (const Obstacle &o : obstacles) {
+                drawBox2D(toBox2D(o), YELLOW);
+            }
         }
 
         EndMode3D();
