@@ -1,8 +1,59 @@
 #include <algorithm>
+#include <cfloat>
 #include <cmath>
 #include <raylib.h>
 #include <raymath.h>
 #include <vector>
+#include <stdio.h>
+
+struct Box2D {
+    Vector2 center; // x = x, z = y because 2d
+    float halfLength;
+    float halfWidth;
+    float heading; // = 0 means forward axis x, like car, radian
+};
+
+void getAxes(const Box2D &b, Vector2 &axisLength, Vector2 &axisWidth) {
+    axisLength = {cosf(b.heading), -sinf(b.heading)};
+    axisWidth = {sinf(b.heading), cosf(b.heading)};
+}
+
+float projectionRadius(const Box2D &b, Vector2 axis) { // axis must be unit length
+    Vector2 axisLength;
+    Vector2 axisWidth;
+    getAxes(b, axisLength, axisWidth);
+    return fabsf(Vector2DotProduct(axisLength, axis)) * b.halfLength +
+           fabsf(Vector2DotProduct(axisWidth, axis)) * b.halfWidth;
+}
+
+float overlapOnAxis(const Box2D &a, const Box2D &b, Vector2 axis) {
+    return projectionRadius(a, axis) + projectionRadius(b, axis) -
+           fabsf(Vector2DotProduct(Vector2Subtract(a.center, b.center), axis));
+}
+
+bool boxesOverlap(const Box2D &a, const Box2D &b, Vector2 &push) {
+    Vector2 arr[4];
+    getAxes(a, arr[0], arr[1]);
+    getAxes(b, arr[2], arr[3]);
+    push = {0, 0};
+    float minOverlap = FLT_MAX;
+    Vector2 bestAxis = {0, 0};
+    for (const Vector2 &axis : arr) {
+        float overlap = overlapOnAxis(a, b, axis);
+        if (overlap <= 0)
+            return false;
+        if (overlap < minOverlap) {
+            minOverlap = overlap;
+            bestAxis = axis;
+        }
+    }
+    if (Vector2DotProduct(Vector2Subtract(a.center, b.center), bestAxis) < 1e-5f) {
+        bestAxis = Vector2Scale(bestAxis, -1.0f);
+    }
+    push = Vector2Scale(bestAxis, minOverlap);
+    return true;
+}
+
 struct Car {
     Vector3 pos;
     Vector3 halfExtents;
@@ -19,11 +70,20 @@ enum PlayerState {
 struct Obstacle {
     Vector3 pos;
     Vector3 halfExtents;
+    float heading;
     Color color;
 
-    Obstacle(Vector3 pos, Vector3 halfExtents, Color color)
-        : pos(pos), halfExtents(halfExtents), color(color) {}
+    Obstacle(Vector3 pos, Vector3 halfExtents, float heading, Color color)
+        : pos(pos), halfExtents(halfExtents), heading(heading), color(color) {}
 };
+
+Box2D toBox2D(Car &car) {
+    return {{car.pos.x, car.pos.z}, car.halfExtents.x, car.halfExtents.z, car.heading};
+}
+
+Box2D toBox2D(Obstacle &obstacle) {
+    return {{obstacle.pos.x, obstacle.pos.z}, obstacle.halfExtents.x, obstacle.halfExtents.z, obstacle.heading};
+}
 
 BoundingBox makeBox(const Vector3 &pos, const Vector3 &halfExtents) {
     return {
@@ -150,9 +210,9 @@ int main() {
     Model model = LoadModelFromMesh(mesh);
 
     std::vector<Obstacle> obstacles = {
-        {{5.0f, 0.5f, 5.0f}, {0.5f, 0.5f, 0.5f}, GREEN},
-        {{3.0f, 1.0f, 9.0f}, {1.5f, 1.0f, 0.5f}, ORANGE},
-        {{-4.0f, 0.75f, -8.0f}, {0.5f, 0.75f, 2.0f}, SKYBLUE}};
+        {{5.0f, 0.5f, 5.0f}, {0.5f, 0.5f, 0.5f}, 0.0f, GREEN},
+        {{3.0f, 1.0f, 9.0f}, {1.5f, 1.0f, 0.5f}, 0.0f, ORANGE},
+        {{-4.0f, 0.75f, -8.0f}, {0.5f, 0.75f, 2.0f}, 0.0f, SKYBLUE}};
 
     RenderTexture2D target = LoadRenderTexture(renderWidth, renderHeight);
     SetTextureFilter(target.texture, TEXTURE_FILTER_POINT);
