@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "collision.hpp"
+#include "world.hpp"
 
 struct Car {
     Vector3 pos;
@@ -19,33 +20,14 @@ enum PlayerState {
     Driving
 };
 
-struct Obstacle {
-    Vector3 pos;
-    Vector3 halfExtents;
-    float heading;
-    Color color;
-
-    Obstacle(Vector3 pos, Vector3 halfExtents, float heading, Color color)
-        : pos(pos), halfExtents(halfExtents), heading(heading), color(color) {}
-};
 
 Box2D toBox2D(const Car &car) {
     return {{car.pos.x, car.pos.z}, car.halfExtents.x, car.halfExtents.z, car.heading};
 }
 
-Box2D toBox2D(const Obstacle &obstacle) {
-    return {{obstacle.pos.x, obstacle.pos.z}, obstacle.halfExtents.x, obstacle.halfExtents.z, obstacle.heading};
-}
 
 
-int collidesWithAny(const BoundingBox &playerBox, const std::vector<Obstacle> &obstacles) {
-    for (size_t i = 0; i < obstacles.size(); i++) {
-        if (CheckCollisionBoxes(playerBox, makeBox(obstacles[i].pos, obstacles[i].halfExtents))) {
-            return static_cast<int>(i);
-        }
-    }
-    return -1;
-}
+
 
 enum class Axis {
     X,
@@ -132,6 +114,8 @@ int main() {
     PlayerState playerState = PlayerState::OnFoot;
     Vector3 focus = pos;
 
+    std::vector<Obstacle> obstacles = makeObstacles();
+
     Car car{
         Vector3{5.0f, 0.5f, 0.0f}, // pos
         Vector3{1.0f, 0.5f, 0.5f}, // halfExtents (длина 2.0, высота 1.0, ширина 1.0)
@@ -157,10 +141,6 @@ int main() {
         car.halfExtents.z * 2.0f);
     Model model = LoadModelFromMesh(mesh);
 
-    std::vector<Obstacle> obstacles = {
-        {{5.0f, 0.5f, 5.0f}, {0.5f, 0.5f, 0.5f}, 0.0f, GREEN},
-        {{3.0f, 1.0f, 9.0f}, {1.5f, 1.0f, 0.5f}, 0.0f, ORANGE},
-        {{-4.0f, 0.75f, -8.0f}, {0.5f, 0.75f, 2.0f}, 0.0f, SKYBLUE}};
 
     RenderTexture2D target = LoadRenderTexture(renderWidth, renderHeight);
     SetTextureFilter(target.texture, TEXTURE_FILTER_POINT);
