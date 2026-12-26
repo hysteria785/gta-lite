@@ -1,10 +1,16 @@
 #pragma once
 
-#include "input.hpp"
 #include "car.hpp"
+#include "input.hpp"
 #include "player.hpp"
 #include "raylib.h"
 #include "world.hpp"
+
+const float exitDist = 1.3f;
+const float enterDist = 3.0f;
+const int FPS = 60;
+const int screenWidth = 800;
+const int screenHeight = 800;
 
 enum PlayerState {
     OnFoot,
@@ -25,14 +31,7 @@ struct Game {
     Camera3D camera;
     RenderTexture2D target;
     bool debugDraw;
-    Vector3 focus;
     Input input;
     PlayerState playerState;
     std::vector<Obstacle> obstacles;
 };
-
-const float exitDist = 1.3f;
-const int enterDist = 3;
-const int FPS = 60;
-const int screenWidth = 800;
-const int screenHeight = 800;

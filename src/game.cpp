@@ -76,9 +76,8 @@ void Game::Update(float dt) {
     if (playerState == Driving) {
         player.pos = car.pos;
     }
-    focus = player.pos;
-    camera.target = focus;
-    camera.position = Vector3Add(focus, camOffset);
+    camera.target = player.pos;
+    camera.position = Vector3Add(player.pos, camOffset);
 }
 
 void Game::Init() {
