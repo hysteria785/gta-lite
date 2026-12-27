@@ -64,6 +64,21 @@ bool Game::isSpotFree(Vector3 pos) const {
 }
 
 void Game::Update(float dt) {
+    UpdateEntities(dt);
+    if (input.interactPressed) {
+        if (playerState == OnFoot) {
+            TryEnterCar();
+        } else if (playerState == Driving) {
+            TryExitCar();
+        }
+    }
+    if (playerState == Driving) {
+        player.pos = cars[carNumber].pos;
+    }
+    UpdateCamera();
+}
+
+void Game::UpdateEntities(float &dt) {
     if (playerState == OnFoot) {
         player.Update(input, dt, obstacles, cars);
         for (Car &car : cars)
@@ -78,18 +93,6 @@ void Game::Update(float dt) {
             }
         }
     }
-
-    if (input.interactPressed) {
-        if (playerState == OnFoot) {
-            TryEnterCar();
-        } else if (playerState == Driving) {
-            TryExitCar();
-        }
-    }
-    if (playerState == Driving) {
-        player.pos = cars[carNumber].pos;
-    }
-    UpdateCamera();
 }
 
 void Game::TryEnterCar() {
