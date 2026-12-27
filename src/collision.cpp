@@ -43,6 +43,11 @@ bool boxesOverlap(const Box2D &a, const Box2D &b, Vector2 &push) {
     return true;
 }
 
+bool boxesOverlap(const Box2D &a, const Box2D &b) {
+    Vector2 push = {0, 0};
+    return boxesOverlap(a, b, push);
+}
+
 void drawBox2D(const Box2D &b, Color color) {
     Vector2 axisLength, axisWidth;
     getAxes(b, axisLength, axisWidth);

@@ -26,11 +26,13 @@ struct Game {
     void Init();
     void Unload();
 
-    Car car;
+    std::vector<Car> cars;
+    int carNumber;
     Player player;
     Camera3D camera;
     RenderTexture2D target;
     bool debugDraw;
+    bool isSpotFree(Vector3 pos) const;
     Input input;
     PlayerState playerState;
     std::vector<Obstacle> obstacles;

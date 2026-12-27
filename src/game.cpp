@@ -1,5 +1,6 @@
 #include "game.hpp"
 #include "car.hpp"
+#include "collision.hpp"
 #include <cmath>
 #include <raylib.h>
 #include <raymath.h>
@@ -12,6 +13,8 @@ Game::Game() {
     input = {};
     playerState = OnFoot; // времено потом будет запоминать данные из прошлой сессии
     obstacles = makeObstacles();
+    cars = makeCars();
+    carNumber = -1;
     debugDraw = false;
     camera = {
         camOffset,                 // position
@@ -41,40 +44,77 @@ void Game::HandleInput() {
         debugDraw = !debugDraw;
 }
 
+bool Game::isSpotFree(Vector3 pos) const {
+    if (collidesWithAny(makeBox(pos, player.halfExtents), obstacles) != -1) {
+        return false;
+    }
+    Box2D spot = {
+        {pos.x, pos.z},
+        player.halfExtents.x,
+        player.halfExtents.z,
+        0.0f};
+    for (int i = 0; i < cars.size(); i++) {
+        if (carNumber != i) {
+            if (boxesOverlap(spot, cars[i].box2D())) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
 void Game::Update(float dt) {
     if (playerState == OnFoot) {
-        player.Update(input, dt, obstacles);
-        car.Update(Input{}, dt, obstacles);
+        player.Update(input, dt, obstacles, cars);
+        for (Car &car : cars)
+            car.Update(Input{}, dt, obstacles, cars);
     } else {
-        player.Update(Input{}, dt, obstacles);
-        car.Update(input, dt, obstacles);
+        player.Update(Input{}, dt, obstacles, cars);
+        for (int i = 0; i < cars.size(); i++) {
+            if (i == carNumber) {
+                cars[i].Update(input, dt, obstacles, cars);
+            } else {
+                cars[i].Update(Input{}, dt, obstacles, cars);
+            }
+        }
     }
 
     if (input.interactPressed) {
-        if (playerState == OnFoot && Vector3Distance(player.pos, car.pos) <= enterDist) {
-            playerState = Driving;
-        } else if (playerState == Driving) {
-            Vector3 exitPos[] = {Vector3Scale({-sinf(car.heading), 0, -cosf(car.heading)}, exitDist),
-                                 Vector3Scale({sinf(car.heading), 0, cosf(car.heading)}, exitDist),
-                                 Vector3Scale({cosf(car.heading), 0, -sinf(car.heading)}, exitDist * 2),
-                                 Vector3Scale({-cosf(car.heading), 0, sinf(car.heading)}, exitDist * 2)};
-            bool found = false;
-            for (const Vector3 &offset : exitPos) {
-                Vector3 temp = Vector3Add(car.pos, offset);
-                temp.y = player.halfExtents.y;
-                if (collidesWithAny(makeBox(temp, player.halfExtents), obstacles) == -1) {
-                    player.pos = temp;
-                    found = true;
-                    break;
+        if (playerState == OnFoot) {
+            int closestIndex = -1;
+            float minDist = enterDist;
+            for (int i = 0; i < (int)cars.size(); i++) {
+                float dist = Vector3Distance(player.pos, cars[i].pos);
+                if (dist < minDist) {
+                    minDist = dist;
+                    closestIndex = i;
                 }
             }
-            if (found) {
-                playerState = OnFoot;
+            if (closestIndex != -1) {
+                playerState = Driving;
+                carNumber = closestIndex;
+            }
+        } else if (playerState == Driving) {
+            Vector3 exitPos[] = {Vector3Scale({-sinf(cars[carNumber].heading), 0, -cosf(cars[carNumber].heading)}, exitDist),
+                                 Vector3Scale({sinf(cars[carNumber].heading), 0, cosf(cars[carNumber].heading)}, exitDist),
+                                 Vector3Scale({cosf(cars[carNumber].heading), 0, -sinf(cars[carNumber].heading)}, exitDist * 2),
+                                 Vector3Scale({-cosf(cars[carNumber].heading), 0, sinf(cars[carNumber].heading)}, exitDist * 2)};
+            bool found = false;
+            for (Vector3 &offset : exitPos) {
+                Vector3 temp = Vector3Add(cars[carNumber].pos, offset);
+                temp.y = player.halfExtents.y;
+                found = isSpotFree(temp);
+                if (found) {
+                    playerState = OnFoot;
+                    player.pos = temp;
+                    carNumber = -1;
+                    break;
+                }
             }
         }
     }
     if (playerState == Driving) {
-        player.pos = car.pos;
+        player.pos = cars[carNumber].pos;
     }
     camera.target = player.pos;
     camera.position = Vector3Add(player.pos, camOffset);
@@ -82,14 +122,16 @@ void Game::Update(float dt) {
 
 void Game::Init() {
     player.Init();
-    car.Init();
+    for (Car &car : cars)
+        car.Init();
     target = LoadRenderTexture(renderWidth, renderHeight);
     SetTextureFilter(target.texture, TEXTURE_FILTER_POINT);
 }
 
 void Game::Unload() {
     player.Unload();
-    car.Unload();
+    for (Car &car : cars)
+        car.Unload();
     UnloadRenderTexture(target);
 }
 
@@ -103,14 +145,16 @@ void Game::Draw() {
     if (playerState == OnFoot) {
         player.Draw();
     }
-    car.Draw();
+    for (Car &car : cars)
+        car.Draw();
 
     for (const Obstacle &o : obstacles) {
         DrawCube(o.pos, o.halfExtents.x * 2.0f, o.halfExtents.y * 2.0f, o.halfExtents.z * 2.0f, o.color);
     }
 
     if (debugDraw) {
-        drawBox2D(car.box2D(), YELLOW);
+        for (Car &car : cars)
+            drawBox2D(car.box2D(), YELLOW);
         for (const Obstacle &o : obstacles) {
             drawBox2D(toBox2D(o), YELLOW);
         }

@@ -2,6 +2,7 @@
 
 #include "input.hpp"
 #include "world.hpp"
+#include "car.hpp"
 #include <raylib.h>
 
 
@@ -16,6 +17,7 @@ struct Player {
 
     void Init();
     void Unload();
-    void Update(Input input, float dt, const std::vector<Obstacle> &obstacles);
+    void Update(Input input, float dt, const std::vector<Obstacle> &obstacles, const std::vector<Car> &car);
     void Draw();
+    Box2D box2D() const;
 };

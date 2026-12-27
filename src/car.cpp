@@ -14,15 +14,7 @@ const float steerFullSpeed = 4.0f;
 const float crashDamping = 0.1f;
 
 Box2D Car::box2D() const {
-    return { {pos.x, pos.z}, halfExtents.x, halfExtents.z, heading};
-}
-
-Car::Car() {
-    pos = Vector3{5.0f, 0.5f, 0.0f};
-    halfExtents = Vector3{1.0f, 0.5f, 0.5f};
-    speed = 0.0f;
-    heading = PI * 0.5f;
-    color = DARKPURPLE;
+    return {{pos.x, pos.z}, halfExtents.x, halfExtents.z, heading};
 }
 
 Car::~Car() {
@@ -40,7 +32,7 @@ void Car::Unload() {
     UnloadModel(model);
 }
 
-void Car::Update(Input input, float dt, const std::vector<Obstacle> &obstacles) {
+void Car::Update(Input input, float dt, const std::vector<Obstacle> &obstacles, std::vector<Car> &cars) {
     float steer = 0;
     float speedFactor = Clamp(speed / steerFullSpeed, -1.0f, 1.0f);
     float throttle = 0;
@@ -78,6 +70,16 @@ void Car::Update(Input input, float dt, const std::vector<Obstacle> &obstacles) 
             hit = true;
         }
     }
+    for (Car &other : cars) {
+        Vector2 push;
+        if (this != &other) {
+            if (boxesOverlap(box2D(), other.box2D(), push)) {
+                pos.x += push.x;
+                pos.z += push.y;
+                hit = true;
+            }
+        }
+    }
     if (hit) {
         speed *= crashDamping;
     }
@@ -88,4 +90,15 @@ void Car::Draw() {
         MatrixRotateY(heading),
         MatrixTranslate(pos.x, pos.y, pos.z));
     DrawModel(model, Vector3{0.0f, 0.0f, 0.0f}, 1.0f, color);
+}
+
+std::vector<Car> makeCars() {
+    return {{{5.0f, 0.5f, 0.0f}, {1.0f, 0.5f, 0.5f}, 0.0f, PI * 0.5f, DARKPURPLE},
+            {{10.0f, 0.5f, 10.0f}, {1.0f, 0.5f, 0.5f}, 0.0f, PI * 0.5f, DARKPURPLE},
+            {{15.0f, 0.5f, -15.0f}, {1.0f, 0.5f, 0.5f}, 0.0f, PI * 0.5f, DARKPURPLE}};
+    // pos = Vector3{5.0f, 0.5f, 0.0f};
+    // halfExtents = Vector3{1.0f, 0.5f, 0.5f};
+    // speed = 0.0f;
+    // heading = PI * 0.5f;
+    // color = DARKPURPLE;
 }

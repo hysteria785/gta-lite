@@ -14,7 +14,9 @@ struct Box2D {
 void getAxes(const Box2D &b, Vector2 &axisLength, Vector2 &axisWidth);
 
 bool boxesOverlap(const Box2D &a, const Box2D &b, Vector2 &push);
+bool boxesOverlap(const Box2D &a, const Box2D &b);
 
 void drawBox2D(const Box2D &b, Color color);
 
 BoundingBox makeBox(const Vector3 &pos, const Vector3 &halfExtents);
+

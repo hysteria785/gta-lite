@@ -1,4 +1,5 @@
 #include "player.hpp"
+#include "collision.hpp"
 #include <raymath.h>
 
 const int maxPushIterations = 10;
@@ -61,7 +62,7 @@ static void moveAndCollideAxis(Vector3 &pos, const Vector3 &step, const Vector3 
     setAxisValue(pos, axis, posAxis);
 }
 
-void Player::Update(Input input, float dt, const std::vector<Obstacle> &obstacles) {
+void Player::Update(Input input, float dt, const std::vector<Obstacle> &obstacles, const std::vector<Car> &cars) {
     Vector3 dir{0.0f, 0.0f, 0.0f};
     dir.x = input.moveX;
     dir.z = -input.moveY;
@@ -71,6 +72,17 @@ void Player::Update(Input input, float dt, const std::vector<Obstacle> &obstacle
         moveAndCollideAxis(pos, step, halfExtents, obstacles, Axis::X);
         moveAndCollideAxis(pos, step, halfExtents, obstacles, Axis::Z);
     }
+    for (const Car &car : cars) {
+        Vector2 push;
+        if (boxesOverlap(box2D(), car.box2D(), push)) {
+            pos.x += push.x;
+            pos.z += push.y;
+        }
+    }
+}
+
+Box2D Player::box2D() const {
+    return {{pos.x, pos.z}, halfExtents.x, halfExtents.z, 0.0f};
 }
 
 void Player::Draw() {
