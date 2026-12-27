@@ -83,22 +83,7 @@ void Game::Update(float dt) {
         if (playerState == OnFoot) {
             TryEnterCar();
         } else if (playerState == Driving) {
-            Vector3 exitPos[] = {Vector3Scale({-sinf(cars[carNumber].heading), 0, -cosf(cars[carNumber].heading)}, exitDist),
-                                 Vector3Scale({sinf(cars[carNumber].heading), 0, cosf(cars[carNumber].heading)}, exitDist),
-                                 Vector3Scale({cosf(cars[carNumber].heading), 0, -sinf(cars[carNumber].heading)}, exitDist * 2),
-                                 Vector3Scale({-cosf(cars[carNumber].heading), 0, sinf(cars[carNumber].heading)}, exitDist * 2)};
-            bool found = false;
-            for (Vector3 &offset : exitPos) {
-                Vector3 temp = Vector3Add(cars[carNumber].pos, offset);
-                temp.y = player.halfExtents.y;
-                found = isSpotFree(temp);
-                if (found) {
-                    playerState = OnFoot;
-                    player.pos = temp;
-                    carNumber = -1;
-                    break;
-                }
-            }
+            TryExitCar();
         }
     }
     if (playerState == Driving) {
@@ -120,6 +105,25 @@ void Game::TryEnterCar() {
     if (closestIndex != -1) {
         playerState = Driving;
         carNumber = closestIndex;
+    }
+}
+
+void Game::TryExitCar() {
+    Vector3 exitPos[] = {Vector3Scale({-sinf(cars[carNumber].heading), 0, -cosf(cars[carNumber].heading)}, exitDist),
+                         Vector3Scale({sinf(cars[carNumber].heading), 0, cosf(cars[carNumber].heading)}, exitDist),
+                         Vector3Scale({cosf(cars[carNumber].heading), 0, -sinf(cars[carNumber].heading)}, exitDist * 2),
+                         Vector3Scale({-cosf(cars[carNumber].heading), 0, sinf(cars[carNumber].heading)}, exitDist * 2)};
+    bool found = false;
+    for (Vector3 &offset : exitPos) {
+        Vector3 temp = Vector3Add(cars[carNumber].pos, offset);
+        temp.y = player.halfExtents.y;
+        found = isSpotFree(temp);
+        if (found) {
+            playerState = OnFoot;
+            player.pos = temp;
+            carNumber = -1;
+            break;
+        }
     }
 }
 
