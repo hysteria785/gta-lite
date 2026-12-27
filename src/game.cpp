@@ -81,19 +81,7 @@ void Game::Update(float dt) {
 
     if (input.interactPressed) {
         if (playerState == OnFoot) {
-            int closestIndex = -1;
-            float minDist = enterDist;
-            for (int i = 0; i < (int)cars.size(); i++) {
-                float dist = Vector3Distance(player.pos, cars[i].pos);
-                if (dist < minDist) {
-                    minDist = dist;
-                    closestIndex = i;
-                }
-            }
-            if (closestIndex != -1) {
-                playerState = Driving;
-                carNumber = closestIndex;
-            }
+            TryEnterCar();
         } else if (playerState == Driving) {
             Vector3 exitPos[] = {Vector3Scale({-sinf(cars[carNumber].heading), 0, -cosf(cars[carNumber].heading)}, exitDist),
                                  Vector3Scale({sinf(cars[carNumber].heading), 0, cosf(cars[carNumber].heading)}, exitDist),
@@ -117,6 +105,22 @@ void Game::Update(float dt) {
         player.pos = cars[carNumber].pos;
     }
     UpdateCamera();
+}
+
+void Game::TryEnterCar() {
+    int closestIndex = -1;
+    float minDist = enterDist;
+    for (int i = 0; i < (int)cars.size(); i++) {
+        float dist = Vector3Distance(player.pos, cars[i].pos);
+        if (dist < minDist) {
+            minDist = dist;
+            closestIndex = i;
+        }
+    }
+    if (closestIndex != -1) {
+        playerState = Driving;
+        carNumber = closestIndex;
+    }
 }
 
 void Game::UpdateCamera() {

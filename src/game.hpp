@@ -22,6 +22,7 @@ struct Game {
     void HandleInput();
     void Update(float dt);
     void UpdateCamera();
+    void TryEnterCar();
     void Draw();
     void Init();
     void Unload();
