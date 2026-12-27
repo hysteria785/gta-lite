@@ -78,19 +78,15 @@ void Game::Update(float dt) {
     UpdateCamera();
 }
 
-void Game::UpdateEntities(float &dt) {
-    if (playerState == OnFoot) {
+void Game::UpdateEntities(float dt) {
+    if (carNumber == -1) {
         player.Update(input, dt, obstacles, cars);
-        for (Car &car : cars)
-            car.Update(Input{}, dt, obstacles, cars);
-    } else {
-        player.Update(Input{}, dt, obstacles, cars);
-        for (int i = 0; i < cars.size(); i++) {
-            if (i == carNumber) {
-                cars[i].Update(input, dt, obstacles, cars);
-            } else {
-                cars[i].Update(Input{}, dt, obstacles, cars);
-            }
+    }
+    for (int i = 0; i < cars.size(); i++) {
+        if (carNumber == i) {
+            cars[i].Update(input, dt, obstacles, cars);
+        } else {
+            cars[i].Update(Input{}, dt, obstacles, cars);
         }
     }
 }
@@ -112,16 +108,15 @@ void Game::TryEnterCar() {
 }
 
 void Game::TryExitCar() {
-    Vector3 exitPos[] = {Vector3Scale({-sinf(cars[carNumber].heading), 0, -cosf(cars[carNumber].heading)}, exitDist),
-                         Vector3Scale({sinf(cars[carNumber].heading), 0, cosf(cars[carNumber].heading)}, exitDist),
-                         Vector3Scale({cosf(cars[carNumber].heading), 0, -sinf(cars[carNumber].heading)}, exitDist * 2),
-                         Vector3Scale({-cosf(cars[carNumber].heading), 0, sinf(cars[carNumber].heading)}, exitDist * 2)};
-    bool found = false;
+    const Car &car = cars[carNumber];
+    Vector3 exitPos[] = {Vector3Scale({-sinf(car.heading), 0, -cosf(car.heading)}, exitDist),
+                         Vector3Scale({sinf(car.heading), 0, cosf(car.heading)}, exitDist),
+                         Vector3Scale({cosf(car.heading), 0, -sinf(car.heading)}, exitDist * 2),
+                         Vector3Scale({-cosf(car.heading), 0, sinf(car.heading)}, exitDist * 2)};
     for (Vector3 &offset : exitPos) {
-        Vector3 temp = Vector3Add(cars[carNumber].pos, offset);
+        Vector3 temp = Vector3Add(car.pos, offset);
         temp.y = player.halfExtents.y;
-        found = isSpotFree(temp);
-        if (found) {
+        if (isSpotFree(temp)) {
             playerState = OnFoot;
             player.pos = temp;
             carNumber = -1;
