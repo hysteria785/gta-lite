@@ -116,6 +116,10 @@ void Game::Update(float dt) {
     if (playerState == Driving) {
         player.pos = cars[carNumber].pos;
     }
+    UpdateCamera();
+}
+
+void Game::UpdateCamera() {
     camera.target = player.pos;
     camera.position = Vector3Add(player.pos, camOffset);
 }

@@ -16,15 +16,16 @@ enum PlayerState {
     OnFoot,
     Driving
 };
-
 struct Game {
     Game();
     ~Game();
     void HandleInput();
     void Update(float dt);
+    void UpdateCamera();
     void Draw();
     void Init();
     void Unload();
+    bool isSpotFree(Vector3 pos) const;
 
     std::vector<Car> cars;
     int carNumber;
@@ -32,7 +33,6 @@ struct Game {
     Camera3D camera;
     RenderTexture2D target;
     bool debugDraw;
-    bool isSpotFree(Vector3 pos) const;
     Input input;
     PlayerState playerState;
     std::vector<Obstacle> obstacles;
